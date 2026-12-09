@@ -15,8 +15,8 @@ android {
         applicationId = "com.prosigma.appcloner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 }
 dependencies {
@@ -26,6 +26,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("com.android.tools.build:apksig:8.7.3")
     implementation("io.github.reandroid:ARSCLib:1.4.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
