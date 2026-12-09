@@ -12,6 +12,7 @@ import java.security.KeyStore
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.Calendar
+import java.util.UUID
 import javax.security.auth.x500.X500Principal
 
 object ApkExportSigner {
@@ -44,7 +45,7 @@ object ApkExportSigner {
         val cert = store.getCertificate(KEY_ALIAS) as? X509Certificate
             ?: error("Could not load the signing certificate.")
         val signer = ApkSigner.SignerConfig.Builder("App Cloner", key, listOf(cert)).build()
-        val output = context.cacheDir.resolve("signed-${System.currentTimeMillis()}.apk")
+        val output = context.cacheDir.resolve("signed-${UUID.randomUUID()}.apk")
         try {
             ApkSigner.Builder(listOf(signer))
                 .setInputApk(input)
