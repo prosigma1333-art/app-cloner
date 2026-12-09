@@ -1,6 +1,8 @@
 package com.prosigma.appcloner
 
 import com.reandroid.apk.ApkModule
+import com.reandroid.dex.key.TypeKey
+import com.reandroid.dex.model.DexDirectory
 import java.io.File
 import java.io.IOException
 
@@ -27,10 +29,16 @@ object ApkPackageRewriter {
                 ?: throw IOException("Could not read the source package ID.")
 
             if (oldPackageName != newPackageName) {
-                // Expand ".ActivityName" references before changing the manifest package.
+                // Expand relative manifest components before changing the manifest package.
                 manifest.ensureFullClassNames()
+
+                // Rewrite DEX type descriptors and class-name strings with ARSCLib's DEX model.
+                // This is deliberately limited to structured class/type references, not arbitrary
+                // application strings or native machine code.
+                rewriteDexPackage(module, oldPackageName, newPackageName)
                 module.setPackageName(newPackageName)
             }
+
             module.getAndroidManifest().setApplicationLabel(newAppLabel.trim())
             module.refreshManifest()
             module.refreshTable()
@@ -43,6 +51,34 @@ object ApkPackageRewriter {
             }
         } finally {
             module.destroy()
+        }
+    }
+
+    private fun rewriteDexPackage(module: ApkModule, oldPackageName: String, newPackageName: String) {
+        val dexDirectory = DexDirectory.fromZip(module.zipEntryMap)
+        try {
+            val oldPrefix = "L" + oldPackageName.replace('.', '/') + "/"
+            val newPrefix = "L" + newPackageName.replace('.', '/') + "/"
+
+            // Snapshot descriptors first because renaming changes the underlying DEX indexes.
+            val classTypes = ArrayList<String>()
+            val classes = dexDirectory.getDexClasses(null)
+            while (classes.hasNext()) {
+                val descriptor = classes.next().key.typeName
+                if (descriptor.startsWith(oldPrefix)) {
+                    classTypes.add(descriptor)
+                }
+            }
+
+            for (oldType in classTypes) {
+                val newType = newPrefix + oldType.substring(oldPrefix.length)
+                dexDirectory.rename(TypeKey.create(oldType), TypeKey.create(newType))
+            }
+
+            dexDirectory.refreshFull()
+            dexDirectory.dexSourceSet.saveAll()
+        } finally {
+            dexDirectory.close()
         }
     }
 }
