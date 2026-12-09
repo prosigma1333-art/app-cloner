@@ -116,9 +116,14 @@ class MainActivity : ComponentActivity() {
             path.outputStream().use { output -> input.copyTo(output) }
         }
         try {
-            val flags = if (Build.VERSION.SDK_INT >= 33) PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong()) else PackageManager.GET_ACTIVITIES
-            val info: PackageInfo = packageManager.getPackageArchiveInfo(path.absolutePath, flags)
-                ?: throw IllegalArgumentException("The selected file is not a readable APK.")
+            val info: PackageInfo = if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.getPackageArchiveInfo(
+                    path.absolutePath,
+                    PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong())
+                )
+            } else {
+                packageManager.getPackageArchiveInfo(path.absolutePath, PackageManager.GET_ACTIVITIES)
+            } ?: throw IllegalArgumentException("The selected file is not a readable APK.")
             val appInfo = info.applicationInfo ?: throw IllegalArgumentException("This APK has no application metadata.")
             appInfo.sourceDir = path.absolutePath
             appInfo.publicSourceDir = path.absolutePath
