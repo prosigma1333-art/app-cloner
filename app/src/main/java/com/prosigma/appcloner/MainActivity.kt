@@ -23,13 +23,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 data class ApkDetails(
     val label: String,
@@ -37,30 +38,64 @@ data class ApkDetails(
     val versionName: String,
     val versionCode: Long,
     val minSdk: Int?,
-    val targetSdk: Int?
+    val targetSdk: Int?,
+    val sourceFile: File
 )
 
 class MainActivity : ComponentActivity() {
+    private var pendingExport: File? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
                 var details by remember { mutableStateOf<ApkDetails?>(null) }
                 var error by remember { mutableStateOf<String?>(null) }
+                var status by remember { mutableStateOf("Select an APK to begin.") }
+                var busy by remember { mutableStateOf(false) }
                 var newLabel by remember { mutableStateOf("") }
                 var newPackage by remember { mutableStateOf("") }
 
-                val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+                val savePicker = rememberLauncherForActivityResult(
+                    ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")
+                ) { uri: Uri? ->
+                    val file = pendingExport
+                    if (uri != null && file != null) {
+                        lifecycleScope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    contentResolver.openOutputStream(uri, "wt").use { out ->
+                                        requireNotNull(out) { "Cannot open the export destination." }
+                                        file.inputStream().use { it.copyTo(out) }
+                                    }
+                                }
+                                status = "APK exported. Its signature passed verification."
+                            } catch (e: Exception) {
+                                error = e.message ?: "Could not save the APK."
+                                status = "Export failed."
+                            } finally {
+                                file.delete()
+                                pendingExport = null
+                                busy = false
+                            }
+                        }
+                    } else {
+                        file?.delete()
+                        pendingExport = null
+                        busy = false
+                        status = "Export cancelled."
+                    }
+                }
+
+                val openPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     if (uri != null) {
                         try {
-                            contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        } catch (_: SecurityException) { }
-                        try {
-                            val info = readApkInfo(uri)
-                            details = info
-                            newLabel = info.label
-                            newPackage = info.packageName
+                            val apk = readApkInfo(uri)
+                            details = apk
+                            newLabel = apk.label
+                            newPackage = apk.packageName
                             error = null
+                            status = "APK loaded."
                         } catch (e: Exception) {
                             details = null
                             error = e.message ?: "Could not read this APK."
@@ -68,22 +103,22 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Surface(modifier = Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize()) {
                     Column(
-                        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         Text("App Cloner", style = MaterialTheme.typography.headlineLarge)
-                        Text("Import an APK to inspect its identity and prepare a separate app profile.")
-                        Button(onClick = { picker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }) {
+                        Text("Import an APK, inspect it, and export a separately signed copy.")
+                        Button(onClick = { openPicker.launch(arrayOf("application/vnd.android.package-archive", "application/octet-stream")) }, enabled = !busy) {
                             Text("Select APK")
                         }
                         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         details?.let { apk ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                     Text("APK details", style = MaterialTheme.typography.titleLarge)
-                                    DetailLine("Current app name", apk.label)
+                                    DetailLine("App name", apk.label)
                                     DetailLine("Package ID", apk.packageName)
                                     DetailLine("Version", "${apk.versionName} (${apk.versionCode})")
                                     DetailLine("Minimum SDK", apk.minSdk?.toString() ?: "Unknown")
@@ -91,15 +126,40 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Text("Proposed identity", style = MaterialTheme.typography.titleLarge)
-                            OutlinedTextField(value = newLabel, onValueChange = { newLabel = it }, label = { Text("New app name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            OutlinedTextField(value = newPackage, onValueChange = { newPackage = it }, label = { Text("New package ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                            Text("These fields are a draft only. APK rebuilding, resource rewriting, signing, and export are not implemented in this version.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            OutlinedTextField(newLabel, { newLabel = it }, label = { Text("New app name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+                            OutlinedTextField(newPackage, { newPackage = it }, label = { Text("New package ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
+                            Text("These identity fields are not applied yet. This export keeps the original app name and package ID.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            Button(
+                                onClick = {
+                                    busy = true
+                                    error = null
+                                    status = "Signing and verifying APK…"
+                                    lifecycleScope.launch {
+                                        try {
+                                            val signed = withContext(Dispatchers.IO) {
+                                                ApkExportSigner.signAndVerify(this@MainActivity, apk.sourceFile)
+                                            }
+                                            pendingExport = signed
+                                            status = "Signature verified. Select a save location."
+                                            savePicker.launch("${safeName(apk.label)}-signed.apk")
+                                        } catch (e: Exception) {
+                                            error = e.message ?: "Signing failed."
+                                            status = "Signing failed."
+                                            busy = false
+                                        }
+                                    }
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (busy) "Processing…" else "Sign & Export APK")
+                            }
                         }
-                        Card(modifier = Modifier.fillMaxWidth()) {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Status", style = MaterialTheme.typography.titleMedium)
-                                Text("Local APK inspection is available. Export is not available yet.")
-                                Text("Only modify APKs you own or are authorized to change. This app does not bypass signature, licensing, or integrity checks.", style = MaterialTheme.typography.bodySmall)
+                                Text(status)
+                                Text("The app creates and reuses a private local signing key. The new signature is not the original developer's signature; apps with signer or integrity checks may refuse to run. Only process APKs you own or are authorized to modify.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
@@ -110,36 +170,37 @@ class MainActivity : ComponentActivity() {
 
     @Suppress("DEPRECATION")
     private fun readApkInfo(uri: Uri): ApkDetails {
-        val path = cacheDir.resolve("selected-" + System.currentTimeMillis() + ".apk")
+        val file = cacheDir.resolve("selected-${System.currentTimeMillis()}.apk")
         contentResolver.openInputStream(uri).use { input ->
             requireNotNull(input) { "Cannot open the selected APK." }
-            path.outputStream().use { output -> input.copyTo(output) }
+            file.outputStream().use { output -> input.copyTo(output) }
         }
         try {
             val info: PackageInfo = if (Build.VERSION.SDK_INT >= 33) {
-                packageManager.getPackageArchiveInfo(
-                    path.absolutePath,
-                    PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong())
-                )
+                packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.PackageInfoFlags.of(PackageManager.GET_ACTIVITIES.toLong()))
             } else {
-                packageManager.getPackageArchiveInfo(path.absolutePath, PackageManager.GET_ACTIVITIES)
-            } ?: throw IllegalArgumentException("The selected file is not a readable APK.")
-            val appInfo = info.applicationInfo ?: throw IllegalArgumentException("This APK has no application metadata.")
-            appInfo.sourceDir = path.absolutePath
-            appInfo.publicSourceDir = path.absolutePath
+                packageManager.getPackageArchiveInfo(file.absolutePath, PackageManager.GET_ACTIVITIES)
+            } ?: error("The selected file is not a readable APK.")
+            val appInfo = info.applicationInfo ?: error("This APK has no application metadata.")
+            appInfo.sourceDir = file.absolutePath
+            appInfo.publicSourceDir = file.absolutePath
             val label = packageManager.getApplicationLabel(appInfo).toString()
-            val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-            return ApkDetails(label, info.packageName ?: "Unknown", info.versionName ?: "Unknown", versionCode,
-                appInfo.minSdkVersion.takeIf { it > 0 }, appInfo.targetSdkVersion.takeIf { it > 0 })
-        } finally {
-            path.delete()
+            val version = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+            return ApkDetails(label, info.packageName ?: "Unknown", info.versionName ?: "Unknown", version,
+                appInfo.minSdkVersion.takeIf { it > 0 }, appInfo.targetSdkVersion.takeIf { it > 0 }, file)
+        } catch (e: Exception) {
+            file.delete()
+            throw e
         }
     }
 }
 
+private fun safeName(name: String): String =
+    name.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').ifBlank { "app" }
+
 @Composable
 private fun DetailLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         Text(value, style = MaterialTheme.typography.bodyMedium)
     }
