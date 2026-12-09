@@ -29,4 +29,5 @@ dependencies {
     implementation("com.android.tools.build:apksig:8.7.3")
     implementation("io.github.reandroid:ARSCLib:1.4.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    testImplementation("junit:junit:4.13.2")
 }
