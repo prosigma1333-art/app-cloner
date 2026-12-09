@@ -23,8 +23,16 @@ jobs:
           packages: platform-tools
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-      - name: Build debug APK
-        run: gradle :app:assembleDebug :sample:assembleDebug --stacktrace
+      - name: Build sample test target
+        run: gradle :sample:assembleDebug --stacktrace
+      - name: Stage test target APK
+        run: |
+          mkdir -p app/build/test-fixtures
+          cp sample/build/outputs/apk/debug/sample-debug.apk app/build/test-fixtures/sample-debug.apk
+      - name: Test package and DEX rewriting against sample APK
+        run: gradle :app:testDebugUnitTest --stacktrace
+      - name: Build App Cloner APK
+        run: gradle :app:assembleDebug --stacktrace
       - name: Upload App Cloner APK
         uses: actions/upload-artifact@v4
         with:
