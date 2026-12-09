@@ -54,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val workState = mutableStateOf<WorkInfo?>(null)
     private var pendingSavePath: String? = null
     private var workObserver: Observer<WorkInfo?>? = null
+    private var observedWorkId: UUID? = null
     private val workManager by lazy { WorkManager.getInstance(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -261,15 +262,17 @@ class MainActivity : ComponentActivity() {
         val liveData = workManager.getWorkInfoByIdLiveData(id)
         val observer = Observer<WorkInfo?> { info -> workState.value = info }
         workObserver = observer
+        observedWorkId = id
         liveData.observe(this, observer)
     }
 
     private fun clearWorkObserver() {
         val observer = workObserver ?: return
-        workState.value?.id?.let { id ->
+        observedWorkId?.let { id ->
             workManager.getWorkInfoByIdLiveData(id).removeObserver(observer)
         }
         workObserver = null
+        observedWorkId = null
     }
 
     private fun saveForm(label: String, packageName: String) {
