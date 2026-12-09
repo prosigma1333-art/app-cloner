@@ -1,5 +1,6 @@
 package com.prosigma.appcloner
 
+import android.Manifest
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -27,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Observer
+import androidx.lifecycle.lifecycleScope
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -62,8 +64,9 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
                 var details by remember { mutableStateOf(restoreApkDetails()) }
                 var error by remember { mutableStateOf<String?>(null) }
-                var newLabel by remember { mutableStateOf(details?.label.orEmpty()) }
-                var newPackage by remember { mutableStateOf(details?.packageName.orEmpty()) }
+                val savedPrefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                var newLabel by remember { mutableStateOf(savedPrefs.getString(KEY_LABEL, details?.label).orEmpty()) }
+                var newPackage by remember { mutableStateOf(savedPrefs.getString(KEY_PACKAGE, details?.packageName).orEmpty()) }
                 val info by workState
                 val busy = info?.state == WorkInfo.State.ENQUEUED ||
                     info?.state == WorkInfo.State.RUNNING ||
@@ -78,7 +81,7 @@ class MainActivity : ComponentActivity() {
                     val path = pendingSavePath
                     pendingSavePath = null
                     if (uri != null && !path.isNullOrBlank()) {
-                        kotlinx.coroutines.MainScope().launch {
+                        lifecycleScope.launch {
                             try {
                                 withContext(Dispatchers.IO) {
                                     File(path).inputStream().buffered().use { input ->
@@ -94,6 +97,24 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+
+                val enqueueExport: () -> Unit = {
+                    details?.let { apk ->
+                        error = null
+                        val input = Data.Builder()
+                            .putString(ApkExportWorker.KEY_INPUT_PATH, apk.sourceFile.absolutePath)
+                            .putString(ApkExportWorker.KEY_PACKAGE, newPackage.trim())
+                            .putString(ApkExportWorker.KEY_LABEL, newLabel.trim())
+                            .build()
+                        val request = OneTimeWorkRequestBuilder<ApkExportWorker>()
+                            .setInputData(input)
+                            .build()
+                        workManager.enqueueUniqueWork(EXPORT_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+                    }
+                }
+                val notificationPermission = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission()
+                ) { enqueueExport() }
 
                 val openPicker = rememberLauncherForActivityResult(
                     ActivityResultContracts.OpenDocument()
@@ -155,17 +176,11 @@ class MainActivity : ComponentActivity() {
                                     if (outputReady) {
                                         pendingSavePath = outputPath
                                         savePicker.launch("${safeName(apk.label)}-signed.apk")
+                                    } else if (Build.VERSION.SDK_INT >= 33 &&
+                                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     } else {
-                                        error = null
-                                        val input = Data.Builder()
-                                            .putString(ApkExportWorker.KEY_INPUT_PATH, apk.sourceFile.absolutePath)
-                                            .putString(ApkExportWorker.KEY_PACKAGE, newPackage.trim())
-                                            .putString(ApkExportWorker.KEY_LABEL, newLabel.trim())
-                                            .build()
-                                        val request = OneTimeWorkRequestBuilder<ApkExportWorker>()
-                                            .setInputData(input)
-                                            .build()
-                                        workManager.enqueueUniqueWork(EXPORT_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+                                        enqueueExport()
                                     }
                                 },
                                 enabled = !busy && (outputReady || details != null),
