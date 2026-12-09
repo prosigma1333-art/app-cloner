@@ -27,5 +27,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("com.android.tools.build:apksig:8.7.3")
+    implementation("io.github.reandroid:ARSCLib:1.4.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
