@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
                             Text("Proposed identity", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(newLabel, { newLabel = it }, label = { Text("New app name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
                             OutlinedTextField(newPackage, { newPackage = it }, label = { Text("New package ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-                            Text("The new app name and package ID are applied to the rebuilt binary manifest and resource table. Some apps may still depend on their original package ID internally.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            Text("The package rename also updates matching DEX class/type references. Arbitrary package strings, native libraries, and app-specific identifiers are not rewritten automatically.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             Button(
                                 onClick = {
                                     busy = true
@@ -169,7 +169,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Status", style = MaterialTheme.typography.titleMedium)
                                 Text(status)
-                                Text("The app rebuilds the binary manifest and resource table, then signs the result with a private local key. The new signature is not the original developer's signature. Apps that hard-code their original package ID or check the original signer may not work. Only modify APKs you own or are authorized to change.", style = MaterialTheme.typography.bodySmall)
+                                Text("The app rewrites the manifest, resource table, and matching DEX class/type references, then signs the result with a private local key. It does not rewrite arbitrary strings, native libraries, or app-specific identifiers. The new signature is not the original developer's signature. Apps that depend on those values or check the original signer may not work. Only modify APKs you own or are authorized to change.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
