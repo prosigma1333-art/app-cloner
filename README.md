@@ -8,13 +8,14 @@ A native Android APK editor written in Kotlin and Jetpack Compose.
 - Inspect its application label, package ID, version, and SDK metadata.
 - Change the application label and package ID in the binary Android manifest.
 - Update the package name in the Android resource table.
+- Rewrite matching DEX class/type descriptors and recognized class-name strings across DEX files.
 - Preserve relative component class references by expanding them before changing the manifest package.
 - Rebuild the APK, sign it with a locally generated Android Keystore key, and verify the signature before export.
 - Build a separate `Clone Test Target` sample app with a distinct package ID.
 
 ## Important compatibility notes
 
-This is an APK resource/manifest rewriter, not a universal application decompiler. Changing the manifest package and resource-table package name does not rewrite arbitrary package-name strings embedded in DEX code, native libraries, server configuration, or app-specific provider/authority logic. Apps that hard-code their original package ID, depend on the original signing certificate, use signature-based licensing, or perform integrity checks may not work after modification. Split APKs and some protected/obfuscated APKs may not be supported by this single-file workflow.
+This is not a universal application cloner. Matching DEX class/type descriptors and recognized class-name strings are rewritten structurally. Arbitrary runtime strings (for example file paths, URLs, account types, or custom constants), native libraries, server configuration, and app-specific provider/authority logic are not automatically rewritten. Some apps may still fail after a package rename. Apps that depend on the original signing certificate or perform signature/integrity checks may also not work. Split APKs and some protected/obfuscated APKs may not be supported by this single-file workflow.
 
 The exported APK is signed with App Cloner's own local key, not the original developer's key. Android will treat it as a different signer. Keep the same local key to update clones created by this installation.
 
