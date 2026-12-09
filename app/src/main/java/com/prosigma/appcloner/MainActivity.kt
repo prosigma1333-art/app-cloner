@@ -128,16 +128,26 @@ class MainActivity : ComponentActivity() {
                             Text("Proposed identity", style = MaterialTheme.typography.titleLarge)
                             OutlinedTextField(newLabel, { newLabel = it }, label = { Text("New app name") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
                             OutlinedTextField(newPackage, { newPackage = it }, label = { Text("New package ID") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !busy)
-                            Text("These identity fields are not applied yet. This export keeps the original app name and package ID.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                            Text("The new app name and package ID are applied to the rebuilt binary manifest and resource table. Some apps may still depend on their original package ID internally.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
                             Button(
                                 onClick = {
                                     busy = true
                                     error = null
-                                    status = "Signing and verifying APK…"
+                                    status = "Rebuilding APK with the new identity…"
                                     lifecycleScope.launch {
                                         try {
                                             val signed = withContext(Dispatchers.IO) {
-                                                ApkExportSigner.signAndVerify(this@MainActivity, apk.sourceFile)
+                                                require(ApkPackageRewriter.isValidPackageName(newPackage.trim())) {
+                                                    "Enter a valid package ID, such as com.example.clone."
+                                                }
+                                                require(newLabel.isNotBlank()) { "App name cannot be empty." }
+                                                val rebuilt = cacheDir.resolve("rebuilt-" + System.currentTimeMillis() + ".apk")
+                                                try {
+                                                    ApkPackageRewriter.rewrite(apk.sourceFile, rebuilt, newPackage.trim(), newLabel.trim())
+                                                    ApkExportSigner.signAndVerify(this@MainActivity, rebuilt)
+                                                } finally {
+                                                    rebuilt.delete()
+                                                }
                                             }
                                             pendingExport = signed
                                             status = "Signature verified. Select a save location."
@@ -159,7 +169,7 @@ class MainActivity : ComponentActivity() {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Status", style = MaterialTheme.typography.titleMedium)
                                 Text(status)
-                                Text("The app creates and reuses a private local signing key. The new signature is not the original developer's signature; apps with signer or integrity checks may refuse to run. Only process APKs you own or are authorized to modify.", style = MaterialTheme.typography.bodySmall)
+                                Text("The app rebuilds the binary manifest and resource table, then signs the result with a private local key. The new signature is not the original developer's signature. Apps that hard-code their original package ID or check the original signer may not work. Only modify APKs you own or are authorized to change.", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
