@@ -11,6 +11,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testOptions {
+        unitTests.all { it.maxHeapSize = "3g" }
+    }
     defaultConfig {
         applicationId = "com.prosigma.appcloner"
         minSdk = 26
