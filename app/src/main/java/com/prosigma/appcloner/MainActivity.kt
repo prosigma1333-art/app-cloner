@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.UUID
 
 data class ApkDetails(
     val label: String,
@@ -52,13 +53,14 @@ data class ApkDetails(
 class MainActivity : ComponentActivity() {
     private val workState = mutableStateOf<WorkInfo?>(null)
     private var pendingSavePath: String? = null
+    private var workObserver: Observer<WorkInfo?>? = null
     private val workManager by lazy { WorkManager.getInstance(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        workManager.getWorkInfosForUniqueWorkLiveData(EXPORT_WORK_NAME).observe(this, Observer { infos ->
-            workState.value = infos?.lastOrNull()
-        })
+        val savedWorkId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_WORK_ID, null)?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+        savedWorkId?.let { observeWork(it) }
 
         setContent {
             MaterialTheme {
@@ -114,7 +116,10 @@ class MainActivity : ComponentActivity() {
                         val request = OneTimeWorkRequestBuilder<ApkExportWorker>()
                             .setInputData(input)
                             .build()
-                        workManager.enqueueUniqueWork(EXPORT_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+                        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                            .putString(KEY_WORK_ID, request.id.toString()).apply()
+                        observeWork(request.id)
+                        workManager.enqueue(request)
                     }
                 }
                 val notificationPermission = rememberLauncherForActivityResult(
@@ -141,7 +146,11 @@ class MainActivity : ComponentActivity() {
                             newPackage = apk.packageName
                             saveForm(apk.label, apk.packageName)
                             error = null
-                            workManager.cancelUniqueWork(EXPORT_WORK_NAME)
+                            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_WORK_ID, null)
+                                ?.let { runCatching { UUID.fromString(it) }.getOrNull() }
+                                ?.let { workManager.cancelWorkById(it) }
+                            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().remove(KEY_WORK_ID).apply()
+                            clearWorkObserver()
                             workState.value = null
                         } catch (e: Exception) {
                             details = null
@@ -247,6 +256,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun observeWork(id: UUID) {
+        clearWorkObserver()
+        val liveData = workManager.getWorkInfoByIdLiveData(id)
+        val observer = Observer<WorkInfo?> { info -> workState.value = info }
+        workObserver = observer
+        liveData.observe(this, observer)
+    }
+
+    private fun clearWorkObserver() {
+        val observer = workObserver ?: return
+        workState.value?.id?.let { id ->
+            workManager.getWorkInfoByIdLiveData(id).removeObserver(observer)
+        }
+        workObserver = null
+    }
+
     private fun saveForm(label: String, packageName: String) {
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
             .putString(KEY_LABEL, label)
@@ -312,6 +337,7 @@ class MainActivity : ComponentActivity() {
         private const val SOURCE_APK_NAME = "selected-source.apk"
         private const val KEY_LABEL = "new_label"
         private const val KEY_PACKAGE = "new_package"
+        private const val KEY_WORK_ID = "active_export_work_id"
     }
 }
 
