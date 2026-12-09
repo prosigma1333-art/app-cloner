@@ -245,10 +245,6 @@ class MainActivity : ComponentActivity() {
                                     "The export runs as a foreground background task with a notification. Your selected APK and settings are saved so they can be restored after the app is reopened. Android may still stop work if the app is force-stopped or the device is shut down.",
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                Text(
-                                    "The new signature is not the original developer's signature. Apps that depend on original signing certificates or app-specific identifiers may not work. Only modify APKs you own or are authorized to change.",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
                             }
                         }
                     }
