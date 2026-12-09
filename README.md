@@ -1,23 +1,27 @@
 # App Cloner
 
-A native Android app written in Kotlin and Jetpack Compose.
+A native Android APK editor written in Kotlin and Jetpack Compose.
 
-## Current build
+## Current features
 
 - Import an APK using Android's document picker.
 - Inspect its application label, package ID, version, and SDK metadata.
-- Edit proposed label and package ID values locally in the UI.
-- Build a separate `Clone Test Target` sample app with a distinct package ID, for testing APK import and metadata inspection.
+- Change the application label and package ID in the binary Android manifest.
+- Update the package name in the Android resource table.
+- Preserve relative component class references by expanding them before changing the manifest package.
+- Rebuild the APK, sign it with a locally generated Android Keystore key, and verify the signature before export.
+- Build a separate `Clone Test Target` sample app with a distinct package ID.
 
-**APK rebuilding and export are not implemented yet.** A working cloner must rebuild the binary Android manifest and resource table, then align and sign the output APK. Merely editing a ZIP entry does not create an installable clone.
+## Important compatibility notes
 
-The app is intended for APKs you own or are authorized to modify. It does not bypass licensing, signature, integrity, or access-control checks.
+This is an APK resource/manifest rewriter, not a universal application decompiler. Changing the manifest package and resource-table package name does not rewrite arbitrary package-name strings embedded in DEX code, native libraries, server configuration, or app-specific provider/authority logic. Apps that hard-code their original package ID, depend on the original signing certificate, use signature-based licensing, or perform integrity checks may not work after modification. Split APKs and some protected/obfuscated APKs may not be supported by this single-file workflow.
 
-## Build
+The exported APK is signed with App Cloner's own local key, not the original developer's key. Android will treat it as a different signer. Keep the same local key to update clones created by this installation.
 
-GitHub Actions builds a debug APK on every push to `main` and supports manual runs. Download `app-cloner-debug` to install the editor and `clone-test-target` to install the separate sample app. Import the sample APK into App Cloner to test APK selection and metadata reading.
+Only modify APKs you own or are authorized to modify. This tool does not bypass licensing, signature, integrity, or access-control checks.
 
-Local build requirements: JDK 17 and Gradle 8.9.
+## Build and download
 
+GitHub Actions builds the App Cloner APK and the sample target APK on every push to `main`. Download `app-cloner-debug` to install the editor and `clone-test-target` to install the sample app.
 
-Build workflow note: Android SDK installation is handled explicitly by the CI workflow (`platforms;android-35` and `build-tools;35.0.0`).
+Local build requirements: JDK 17 and Gradle 8.9. Android SDK components are installed by the CI workflow.
