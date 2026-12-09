@@ -125,6 +125,7 @@ class MainActivity : ComponentActivity() {
                             details = apk
                             newLabel = apk.label
                             newPackage = apk.packageName
+                            saveForm(apk.label, apk.packageName)
                             error = null
                             workManager.cancelUniqueWork(EXPORT_WORK_NAME)
                             workState.value = null
