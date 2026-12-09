@@ -10,6 +10,32 @@ import org.junit.Test
 
 class ApkPackageRewriterTest {
     @Test
+    fun repeatedExportsFromSameSourceProduceIndependentValidApks() {
+        val source = File("build/test-fixtures/sample-debug.apk")
+        assertTrue("Sample test APK was not staged at ${source.absolutePath}", source.isFile)
+
+        val outputs = mutableListOf<File>()
+        try {
+            repeat(3) { index ->
+                val output = File.createTempFile("app-cloner-repeat-$index-", ".apk")
+                outputs += output
+                val packageName = "com.prosigma.clonetest.copy$index"
+                ApkPackageRewriter.rewrite(source, output, packageName, "Clone Test $index")
+                assertTrue("Export $index is empty", output.isFile && output.length() > 0L)
+                val module = ApkModule.loadApkFile(output)
+                try {
+                    assertEquals(packageName, module.getAndroidManifest().packageName)
+                } finally {
+                    module.destroy()
+                }
+            }
+            assertEquals(3, outputs.map { it.canonicalPath }.distinct().size)
+        } finally {
+            outputs.forEach { it.delete() }
+        }
+    }
+
+    @Test
     fun sampleApkPackageAndDexClassesAreRewritten() {
         val source = File("build/test-fixtures/sample-debug.apk")
         assertTrue("Sample test APK was not staged at ${source.absolutePath}", source.isFile)
