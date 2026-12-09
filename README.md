@@ -17,3 +17,6 @@ The app is intended for APKs you own or are authorized to modify. It does not by
 GitHub Actions builds a debug APK on every push to `main` and supports manual runs. Download the `app-cloner-debug` artifact from the Actions run.
 
 Local build requirements: JDK 17 and Gradle 8.9.
+
+
+Build workflow note: Android SDK installation is handled explicitly by the CI workflow (`platforms;android-35` and `build-tools;35.0.0`).
