@@ -24,10 +24,16 @@ jobs:
       - name: Install Android SDK components
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace
-      - name: Upload APK
+        run: gradle :app:assembleDebug :sample:assembleDebug --stacktrace
+      - name: Upload App Cloner APK
         uses: actions/upload-artifact@v4
         with:
           name: app-cloner-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload sample target APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: clone-test-target
+          path: sample/build/outputs/apk/debug/sample-debug.apk
           if-no-files-found: error
