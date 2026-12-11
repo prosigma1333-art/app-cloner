@@ -12,9 +12,10 @@ import org.junit.runner.RunWith
 class ApkExportPipelineInstrumentedTest {
     @Test
     fun mockApkCanBeRewrittenSignedVerifiedAndExportedRepeatedly() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val source = File(context.cacheDir, "mock-test-source.apk")
-        context.assets.open("mock-test-target.apk").use { input ->
+        instrumentation.context.assets.open("mock-test-target.apk").use { input ->
             source.outputStream().use { output -> input.copyTo(output) }
         }
         assertTrue("Mock source APK is missing or empty", source.isFile && source.length() > 0L)
