@@ -18,6 +18,7 @@ android {
         applicationId = "com.prosigma.appcloner"
         minSdk = 26
         targetSdk = 35
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 3
         versionName = "0.3.0"
     }
@@ -34,4 +35,6 @@ dependencies {
     implementation("io.github.reandroid:ARSCLib:1.4.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
