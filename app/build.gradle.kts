@@ -12,7 +12,11 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     testOptions {
-        unitTests.all { it.maxHeapSize = "3g" }
+        unitTests.all {
+            it.maxHeapSize = "3g"
+            it.testLogging { events("passed", "skipped", "failed"); showStandardStreams = true }
+        }
+        animationsDisabled = true
     }
     defaultConfig {
         applicationId = "com.prosigma.appcloner"
