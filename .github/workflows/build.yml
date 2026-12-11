@@ -31,6 +31,18 @@ jobs:
           cp sample/build/outputs/apk/debug/sample-debug.apk app/build/test-fixtures/sample-debug.apk
       - name: Test package and DEX rewriting against sample APK
         run: gradle :app:testDebugUnitTest --stacktrace
+      - name: Stage mock APK for device test
+        run: |
+          mkdir -p app/src/androidTest/assets
+          cp sample/build/outputs/apk/debug/sample-debug.apk app/src/androidTest/assets/mock-test-target.apk
+      - name: Run full export pipeline on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_2
+          script: gradle :app:connectedDebugAndroidTest --stacktrace
       - name: Build App Cloner APK
         run: gradle :app:assembleDebug --stacktrace
       - name: Upload App Cloner APK
