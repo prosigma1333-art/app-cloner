@@ -11,7 +11,7 @@ A native Android APK editor written in Kotlin and Jetpack Compose.
 - Rewrite matching DEX class/type descriptors and recognized class-name strings across DEX files.
 - Preserve relative component class references by expanding them before changing the manifest package.
 - Rebuild the APK, sign it with a locally generated Android Keystore key, and verify the signature before export.
-- Build a separate `Clone Test Target` sample app with a distinct package ID.
+- Build a separate `Clone Test Target` sample app with a distinct package ID.\n- Run a mock export test on an Android emulator: rewrite the sample APK, sign it with Android Keystore, verify the signature, and repeat the export three times.
 
 ## Important compatibility notes
 
