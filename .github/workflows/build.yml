@@ -50,9 +50,10 @@ jobs:
           disable-animations: true
           script: gradle :app:connectedDebugAndroidTest --stacktrace
       - name: Build App Cloner APK
+        if: always()
         run: gradle :app:assembleDebug --stacktrace
       - name: Upload App Cloner APK
-        uses: actions/upload-artifact@v4
+        if: always()\n        uses: actions/upload-artifact@v4
         with:
           name: app-cloner-debug
           path: app/build/outputs/apk/debug/app-debug.apk
