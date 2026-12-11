@@ -85,4 +85,57 @@ class ApkPackageRewriterTest {
             output.delete()
         }
     }
+
+    @Test
+    fun packageNameValidationRejectsMalformedIdentifiers() {
+        listOf(
+            "", "example", ".example.app", "com..example", "com.example.",
+            "com.123app.clone", "com.example-app.clone", "com.example app"
+        ).forEach { value ->
+            assertFalse("Should reject package ID: '$value'", ApkPackageRewriter.isValidPackageName(value))
+        }
+    }
+
+    @Test
+    fun packageNameValidationAcceptsNormalIdentifiers() {
+        listOf("com.example.clone", "org.example2.clone_app", "a.b").forEach { value ->
+            assertTrue("Should accept package ID: '$value'", ApkPackageRewriter.isValidPackageName(value))
+        }
+    }
+
+    @Test
+    fun rewriteRejectsMissingSourceWithoutCreatingOutput() {
+        val missing = File("build/test-fixtures/does-not-exist.apk")
+        val output = File.createTempFile("app-cloner-missing-", ".apk")
+        output.delete()
+        try {
+            try {
+                ApkPackageRewriter.rewrite(missing, output, "com.example.clone", "Clone")
+                throw AssertionError("Expected missing source to be rejected")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("Source APK"))
+            }
+            assertFalse("Output must not be created for missing input", output.exists())
+        } finally {
+            output.delete()
+        }
+    }
+
+    @Test
+    fun rewriteRejectsBlankLabel() {
+        val source = File("build/test-fixtures/sample-debug.apk")
+        assertTrue("Sample test APK was not staged", source.isFile)
+        val output = File.createTempFile("app-cloner-label-", ".apk")
+        try {
+            try {
+                ApkPackageRewriter.rewrite(source, output, "com.example.clone", "  ")
+                throw AssertionError("Expected blank label to be rejected")
+            } catch (expected: IllegalArgumentException) {
+                assertTrue(expected.message.orEmpty().contains("App name"))
+            }
+        } finally {
+            output.delete()
+        }
+    }
+
 }
