@@ -56,4 +56,68 @@ class ApkExportPipelineInstrumentedTest {
             source.delete()
         }
     }
+
+    @Test
+    fun signingSameApkTwiceProducesDistinctVerifiedFilesWithStableCertificate() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File(context.cacheDir, "mock-signing-source.apk")
+        instrumentation.context.assets.open("mock-test-target.apk").use { input ->
+            source.outputStream().use { output -> input.copyTo(output) }
+        }
+        val first = ApkExportSigner.signAndVerify(context, source)
+        val second = ApkExportSigner.signAndVerify(context, source)
+        try {
+            assertTrue(first.isFile && first.length() > 0L)
+            assertTrue(second.isFile && second.length() > 0L)
+            assertTrue(first.canonicalPath != second.canonicalPath)
+            val firstResult = com.android.apksig.ApkVerifier.Builder(first).build().verify()
+            val secondResult = com.android.apksig.ApkVerifier.Builder(second).build().verify()
+            assertTrue("First signature is invalid", firstResult.isVerified)
+            assertTrue("Second signature is invalid", secondResult.isVerified)
+            assertEquals(
+                firstResult.signerCertificates.single().encoded.toList(),
+                secondResult.signerCertificates.single().encoded.toList()
+            )
+        } finally {
+            first.delete()
+            second.delete()
+            source.delete()
+        }
+    }
+
+    @Test
+    fun tamperedSignedApkIsRejectedByVerifier() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val source = File(context.cacheDir, "mock-tamper-source.apk")
+        instrumentation.context.assets.open("mock-test-target.apk").use { input ->
+            source.outputStream().use { output -> input.copyTo(output) }
+        }
+        val signed = ApkExportSigner.signAndVerify(context, source)
+        val tampered = File(context.cacheDir, "mock-tampered.apk")
+        try {
+            signed.copyTo(tampered, overwrite = true)
+            java.io.RandomAccessFile(tampered, "rw").use { file ->
+                val position = (file.length() / 2).coerceAtLeast(0L)
+                file.seek(position)
+                val original = file.read()
+                assertTrue("Could not read APK byte to tamper", original >= 0)
+                file.seek(position)
+                file.write(original xor 0x01)
+            }
+            val verification = runCatching {
+                com.android.apksig.ApkVerifier.Builder(tampered).build().verify()
+            }
+            assertTrue(
+                "Verifier unexpectedly accepted a modified APK",
+                verification.isFailure || verification.getOrNull()?.isVerified == false
+            )
+        } finally {
+            source.delete()
+            signed.delete()
+            tampered.delete()
+        }
+    }
+
 }
